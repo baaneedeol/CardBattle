@@ -1165,22 +1165,22 @@ MonoBehaviour:
       m_Calls: []
   m_text: 'RIGHT CONTROLLER
 
-    A: Start Game
+    A: Start the Game
 
-    B: Simulation
+    B: Run a Demo
 
 
-    LEFT CONTROLLER
+    LEFT
+    CONTROLLER
 
-    X:
-    Card Ability Legend
+    X: Card Ability Legend
 
     Y: Button Mapping Legend
 
-    Left Stick Click: Restart
-
     Left
-    Trigger: Exit '
+    Stick Click: Restart
+
+    Left Trigger: Exit '
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -2800,8 +2800,8 @@ MonoBehaviour:
   m_text: "SET UP YOUR TABLETOP\n- Find a clear, flat surface.\n- Place your cards
     in the designated tabletop play area.\n- Keep the play area visible and unobstructed.\n\nYOUR
     TURN\n- Select a card from your hand.\n- Place it in the tabletop play area.\n-
-    The system recognizes the card and activates its ability.\n- The AI takes its
-    turn next.\n\nCARD ABILITIES\n\u2660 Spades: Attack\n\u2665 Hearts: Heal\n\u2666
+    The system recognizes the card and activates its ability.\n- The opponent takes
+    its turn next.\n\nCARD ABILITIES\n\u2660 Spades: Attack\n\u2665 Hearts: Heal\n\u2666
     Diamonds: Drain HP \n\u2663 Clubs: Shield\n\nWIN THE GAME\n- Both players start
     with 20 HP and 8 cards.\n- Keep your HP higher than your opponent's.\n- The player
     with the most HP at the end wins."
