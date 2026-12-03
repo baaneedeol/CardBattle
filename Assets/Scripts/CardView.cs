@@ -6,7 +6,8 @@ public class CardView : MonoBehaviour
     [SerializeField] private Renderer faceRenderer;   // the Face child's renderer
     [Tooltip("Which material slot on the renderer shows the face/back.")]
     [SerializeField] private int materialIndex = 0;
-
+    [Header("Visual Effects")]
+    [SerializeField] private CardVisualEffects visualEffects;
     private Card card;
 
     private void Awake()
@@ -57,11 +58,26 @@ public class CardView : MonoBehaviour
         }
 
         Apply(m);
+
+CardVisualEffects effects =
+    GetComponentInChildren<CardVisualEffects>(true);
+
+if (effects == null)
+{
+    Debug.LogError("[CardView] CardVisualEffects not found!", this);
+}
+else
+{
+    Debug.Log($"[CardView] Setting suit: {suitLetter}", this);
+    effects.SetSuit(suitLetter);
+}
     }
 
     public void ShowBack()
     {
         Material m = Resources.Load<Material>("CardFaces/CardBack");
+        
+        
 
         if (m == null)
         {
