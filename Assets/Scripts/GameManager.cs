@@ -710,7 +710,7 @@ public class GameManager : MonoBehaviour
         Player aiPlayer = gameState.players[1];
 
         if (humanPlayer.health <= 0)
-            EndGame("AI wins!", false);
+            EndGame("Opponent wins!", false);
         else if (aiPlayer.health <= 0)
             EndGame("You win!", true);
     }
@@ -783,7 +783,7 @@ public class GameManager : MonoBehaviour
             (result == "DRAW!" ||
              message.StartsWith("DRAW", StringComparison.OrdinalIgnoreCase))
                 ? "Draw"
-                : (playerWon ? "Player Win" : "AI Win");
+                : (playerWon ? "Player Win" : "Opponent Win");
 
         if (evaluationLogger != null)
             evaluationLogger.FinishGame(

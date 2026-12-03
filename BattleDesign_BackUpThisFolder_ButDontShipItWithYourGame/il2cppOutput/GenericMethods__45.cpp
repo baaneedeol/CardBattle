@@ -24252,7 +24252,7 @@ IL_0087:
 		return;
 	}
 }
-// Method Definition Index: 146873
+// Method Definition Index: 146882
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void DictionaryExtensions_First_TisIl2CppFullySharedGenericAny_TisIl2CppFullySharedGenericAny_m4CCC3E339E7DF3C25DAB6173FC6BB0177CA658E9_gshared (Dictionary_2_t5C32AF17A5801FB3109E5B0E622BA8402A04E08E* ___0_dictionary, KeyValuePair_2_t28EF90BF7804CE5D7F99A364266351E7DC652669* il2cppRetVal, const RuntimeMethod* method) 
 {
 	il2cpp_rgctx_method_init(method);
@@ -24398,7 +24398,7 @@ IL_0040:
 		return L_13;
 	}
 }
-// Method Definition Index: 151270
+// Method Definition Index: 151279
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR RuntimeObject* DownloadHandler_GetCheckedDownloader_TisRuntimeObject_mCD8E86885B6919DF07A065A18370EA15F37D0211_gshared (UnityWebRequest_t6233B8E22992FC2364A831C1ACB033EF3260C39F* ___0_www, const RuntimeMethod* method) 
 {
 	il2cpp_rgctx_method_init(method);
@@ -26295,7 +26295,7 @@ IL2CPP_EXTERN_C  void EValue_Val_TisIl2CppFullySharedGenericStruct_mCA7A47C8F604
 	EValue_Val_TisIl2CppFullySharedGenericStruct_mCA7A47C8F604B38839129EA5724E5A1FF1A86237(_thisAdjusted, il2cppRetVal, method);
 	return;
 }
-// Method Definition Index: 143659
+// Method Definition Index: 143668
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR Type_t* EmulatedCompositionLayerUtils_GetEmulatedLayerDataType_TisRuntimeObject_m973369271B7AD712CD5E30448A13D16599A88CFF_gshared (const RuntimeMethod* method) 
 {
 	if (!il2cpp_rgctx_is_initialized(method))
