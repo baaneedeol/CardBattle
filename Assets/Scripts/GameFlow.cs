@@ -12,6 +12,7 @@ public class GameFlow : MonoBehaviour
     [SerializeField] private CardEffectPlayer effects;
     [SerializeField] private Mixed_Reality_UI ui;
     [SerializeField] private GameObject startPanel;
+    [SerializeField] private CardDetectionManager detectionManager;
 
     public GameBoard board;
 
@@ -24,10 +25,17 @@ public class GameFlow : MonoBehaviour
 
     private void OnEnable()
     {
+        Debug.Log("[GameFlow] OnEnable called!");
+
         if (placer != null)
         {
+            Debug.Log("[GameFlow] Subscribing to TablePlacer events.");
             placer.Placed += OnPlaced;
             placer.Cleared += OnCleared;
+        }
+        else
+        {
+            Debug.LogError("[GameFlow] TablePlacer reference is NULL!");
         }
 
         if (scanner != null)
@@ -36,11 +44,19 @@ public class GameFlow : MonoBehaviour
             scanner.CardLocked += OnCardLocked;
             scanner.HandScanned += OnHandScanned;
         }
+        else
+        {
+            Debug.LogError("[GameFlow] CardHandScanner reference is NULL!");
+        }
 
         if (gameManager != null)
         {
             gameManager.CardPlayed += OnCardPlayed;
             gameManager.GameEnded += OnGameEnded;
+        }
+        else
+        {
+            Debug.LogError("[GameFlow] GameManager reference is NULL!");
         }
     }
 
@@ -85,6 +101,8 @@ public class GameFlow : MonoBehaviour
 
     private void OnPlaced(GameObject boardObj)
     {
+        Debug.Log("[GameFlow] OnPlaced event received!");
+
         board = boardObj.GetComponent<GameBoard>();
 
         if (board == null)
@@ -110,30 +128,27 @@ public class GameFlow : MonoBehaviour
     // CARD SCAN STEP
     private void BeginHandScan()
     {
-        IsMatchReady = false;
+        Debug.Log("[GameFlow] BeginHandScan called!");
 
         if (scanner == null)
         {
-            Debug.LogWarning(
-                "No CardHandScanner assigned; dealing a random hand."
-            );
-            StartMatch(null);
+            Debug.LogError("[GameFlow] Scanner reference is NULL!");
             return;
         }
 
         int handSize = gameManager.startingHandSize;
 
-        // Fresh board and empty scan list; recognized cards appear as they lock in.
+        Debug.Log($"[GameFlow] Starting scan for {handSize} cards.");
+
         scannedCards.Clear();
         board.PrepareForScan();
-
-        ui?.showMessage(
-            $"Hold up your {handSize} cards so they can be scanned.",
-            0f
-        );
+        detectionManager?.SetPlayDetectionActive(false);
 
         scanner.BeginScan(handSize);
+
+        Debug.Log($"[GameFlow] Scanner.IsScanning = {scanner.IsScanning}");
     }
+
 
     private void OnScanProgress(int found, int required)
     {
@@ -157,11 +172,18 @@ public class GameFlow : MonoBehaviour
 
     private void OnHandScanned(List<(Suit suit, int rank)> cards)
     {
-        // Ignore a late result if the table was cleared mid-scan.
         if (board == null)
             return;
 
         StartMatch(scannedCards);
+
+        // The initial hand scan is complete. Now recognize cards being played.
+        detectionManager?.SetPlayDetectionActive(true);
+
+        ui?.showMessage(
+            "Your turn! Show one card to the camera to play it.",
+            0f
+        );
     }
 
     private void StartMatch(IList<Card> scannedHand)
@@ -188,6 +210,7 @@ public class GameFlow : MonoBehaviour
 
     private void OnCleared()
     {
+        detectionManager?.SetPlayDetectionActive(false);
         IsMatchReady = false;
 
         if (scanner != null)
@@ -237,6 +260,7 @@ public class GameFlow : MonoBehaviour
 
     public void ReturnToStartMenu()
     {
+        detectionManager?.SetPlayDetectionActive(false);
         IsMatchReady = false;
 
         if (scanner != null)

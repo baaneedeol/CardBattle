@@ -289,6 +289,10 @@ public class GameManager : MonoBehaviour
         if (mixedRealityUI != null)
             mixedRealityUI.setCardPresent(true);
 
+        Debug.Log(
+            $"[GameManager] Valid card accepted: {suit} {rank}. Starting player turn."
+        );
+
         ProcessPlayerCard(matchedCard);
 
         return true;

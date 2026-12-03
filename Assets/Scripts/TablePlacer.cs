@@ -58,26 +58,49 @@ public class TablePlacer : MonoBehaviour
     {
         if (state == State.Idle) return;
 
-        if (OVRInput.GetDown(OVRInput.Button.Two, Hand)) { Begin(); return; }
+        if (OVRInput.GetDown(OVRInput.Button.Two, Hand))
+        {
+            Debug.Log("[TablePlacer] B button pressed. Restarting placement.");
+            Begin();
+            return;
+        }
+
         if (state != State.Aiming) return;
 
-        if (!TryGetTableHit(out RaycastHit hit)) { board.SetActive(false); return; }
+        if (!TryGetTableHit(out RaycastHit hit))
+        {
+            board.SetActive(false);
+            return;
+        }
 
-        yaw += OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, Hand).x * yawSpeed * Time.deltaTime;
+        Debug.Log("[TablePlacer] Table raycast hit!");
+
+        yaw += OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, Hand).x
+            * yawSpeed * Time.deltaTime;
+
         board.transform.SetPositionAndRotation(
-            hit.point, FacePlayer(hit.point) * Quaternion.Euler(0f, yaw, 0f));
+            hit.point,
+            FacePlayer(hit.point) * Quaternion.Euler(0f, yaw, 0f)
+        );
+
         board.SetActive(true);
 
-        if (OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, Hand)) Place();
+        if (OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, Hand))
+        {
+            Debug.Log("[TablePlacer] Trigger pressed. Placing table!");
+            Place();
+        }
     }
 
     private async void Place()
     {
+        Debug.Log("[TablePlacer] Place() called!");
         state = State.Placed;
         planeManager.enabled = false;
         planeManager.SetTrackablesActive(false);   // hides every plane
         GameObject placed = board;
         Placed?.Invoke(placed);
+        Debug.Log("[TablePlacer] Invoking Placed event!");
 
         if (anchorManager == null) return;
 
