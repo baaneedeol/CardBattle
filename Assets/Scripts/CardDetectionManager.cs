@@ -1,158 +1,12 @@
-// using UnityEngine;
-// using System.Collections.Generic;
-// using Meta.XR.BuildingBlocks.AIBlocks;
-
-// public class CardDetectionManager : MonoBehaviour
-// {
-//     [Header("References")]
-//     [SerializeField]
-//     private ObjectDetectionAgent detectionAgent;
-
-//     [Tooltip("Receives every detection result while a hand scan is running.")]
-//     [SerializeField]
-//     private CardHandScanner scanner;
-
-//     [Header("Scan loop")]
-//     [Tooltip("Minimum seconds between inference requests while scanning.")]
-//     [SerializeField] private float scanInterval = 0.2f;
-
-//     [Tooltip("If a response never arrives, request again after this many seconds.")]
-//     [SerializeField] private float responseTimeout = 3f;
-
-//     [Header("Detection power")]
-//     [Tooltip("Seconds to wait after switching the agent on before the first request.")]
-//     [SerializeField] private float startupDelay = 1f;
-
-//     private List<BoxData> detectedCards = new List<BoxData>();
-
-//     private bool inferencePending;
-//     private bool detectionActive;
-//     private float readyTime;
-//     private float lastRequestTime = float.NegativeInfinity;
-
-//     private void OnEnable()
-//     {
-//         detectionAgent.OnDetectionResponseReceived
-//             .AddListener(OnCardsDetected);
-//     }
-
-//     private void OnDisable()
-//     {
-//         detectionAgent.OnDetectionResponseReceived
-//             .RemoveListener(OnCardsDetected);
-
-//         inferencePending = false;
-//     }
-
-//     // Detection is disabled at startup. It is switched on when the hand scan
-//     // begins (after the table is placed) and off again when the scan ends.
-//     // While on, inference is requested one request at a time.
-//     private void Update()
-//     {
-//         bool wantActive = scanner != null && scanner.IsScanning;
-
-//         if (wantActive != detectionActive)
-//             SetDetectionActive(wantActive);
-
-//         if (!wantActive)
-//         {
-//             inferencePending = false;
-//             return;
-//         }
-
-//         if (Time.time < readyTime)
-//             return;
-
-//         float sinceLast = Time.time - lastRequestTime;
-
-//         if (inferencePending && sinceLast < responseTimeout)
-//             return;
-
-//         if (sinceLast < scanInterval)
-//             return;
-
-//         ScanCards();
-//     }
-
-//     private void OnCardsDetected(List<BoxData> detections)
-//     {
-//         Debug.Log($"[CardDetectionManager] Received {detections.Count} detections!");
-//         inferencePending = false;
-
-//         detectedCards = new List<BoxData>(detections);
-
-//         // Feed the hand scanner. BoxData's label is used as the class name;
-//         // no confidence is read from it, so every box is passed as 1.0.
-//         if (scanner != null && scanner.IsScanning)
-//         {
-//             var results = new List<(string label, float confidence)>(
-//                 detectedCards.Count
-//             );
-
-//             foreach (var card in detectedCards)
-//                 results.Add((card.label, 1f));
-
-//             scanner.ReportDetections(results);
-//         }
-//     }
-
-//     public List<BoxData> GetDetectedCards()
-//     {
-//         return new List<BoxData>(detectedCards);
-//     }
-
-//     public List<string> GetDetectedCardLabels()
-//     {
-//         List<string> labels = new List<string>();
-
-//         foreach (var card in detectedCards)
-//         {
-//             labels.Add(card.label);
-//         }
-
-//         return labels;
-//     }
-
-//     public void SetDetectionActive(bool active)
-//     {
-//         detectionActive = active;
-//         inferencePending = false;
-
-//         if (active)
-//             readyTime = Time.time + startupDelay;
-
-//         if (detectionAgent == null)
-//             return;
-
-//         // If this manager shares a GameObject with the agent, deactivating
-//         // the object would stop this script, so only toggle the component.
-//         if (detectionAgent.gameObject != gameObject)
-//             detectionAgent.gameObject.SetActive(active);
-//         else
-//             Debug.LogWarning(
-//                 "CardDetectionManager shares a GameObject with the detection agent. " +
-//                 "Move it to an always-active object so detection can be switched off."
-//             );
-
-//         detectionAgent.enabled = active;
-//     }
-
-//     private void ScanCards()
-//     {
-//         Debug.Log("[CardDetectionManager] Calling object detection inference!");
-
-//         inferencePending = true;
-//         lastRequestTime = Time.time;
-//         detectionAgent.CallInference();
-//     }
-// }
-
-
-
 using UnityEngine;
 using System.Collections.Generic;
 using Meta.XR.BuildingBlocks.AIBlocks;
 
+/// <summary>
+/// Drives the ObjectDetectionAgent manually.
+/// IMPORTANT: set the agent's "Detect Every N Frames" to 0 in the Inspector,
+/// otherwise the agent runs its own detection loop on top of these requests.
+/// </summary>
 public class CardDetectionManager : MonoBehaviour
 {
     [Header("References")]
@@ -160,12 +14,25 @@ public class CardDetectionManager : MonoBehaviour
     [SerializeField] private CardHandScanner scanner;
     [SerializeField] private CardRecognizer cardRecognizer;
 
+    [Tooltip("Used to pause inference outside the player's turn.")]
+    [SerializeField] private GameManager gameManager;
+
     [Header("Scan loop")]
+    [Tooltip("Seconds between inference requests during the initial hand scan.")]
     [SerializeField] private float scanInterval = 0.2f;
+
+    [Tooltip("Seconds between inference requests while waiting for the player to play a card.")]
+    [SerializeField] private float playScanInterval = 0.5f;
+
     [SerializeField] private float responseTimeout = 3f;
 
     [Header("Detection power")]
     [SerializeField] private float startupDelay = 1f;
+
+    [Tooltip("Keep the agent enabled after its first activation instead of switching it " +
+             "off between phases. Avoids re-initialization hitches. Requires the agent's " +
+             "Detect Every N Frames to be 0 so it stays idle when not requested.")]
+    [SerializeField] private bool keepAgentAlive = false;
 
     [Header("Play detection")]
     [Tooltip("Consecutive detections required before playing a card.")]
@@ -174,17 +41,25 @@ public class CardDetectionManager : MonoBehaviour
     [Tooltip("Empty detection responses required before another card can be played.")]
     [SerializeField] private int requiredEmptyFrames = 2;
 
+    [Header("Debug")]
+    [Tooltip("Per-response logging. Debug.Log is expensive on Quest; leave off in builds.")]
+    [SerializeField] private bool verboseLogging = false;
+
     private Suit lastSubmittedSuit;
     private int lastSubmittedRank;
     private int lastCardMissingFrames;
 
     private bool playArmed;
 
-    private List<BoxData> detectedCards = new List<BoxData>();
+    // Reused every response to avoid garbage-collection spikes.
+    private readonly List<BoxData> detectedCards = new List<BoxData>();
+    private readonly List<(string label, float confidence)> scanResults =
+        new List<(string label, float confidence)>();
 
     private bool inferencePending;
     private bool detectionActive;
     private bool playDetectionEnabled;
+    private bool agentInitialized;
 
     private float readyTime;
     private float lastRequestTime = float.NegativeInfinity;
@@ -206,24 +81,21 @@ public class CardDetectionManager : MonoBehaviour
 
         if (cardRecognizer == null)
             cardRecognizer = FindFirstObjectByType<CardRecognizer>();
+
+        if (gameManager == null)
+            gameManager = FindFirstObjectByType<GameManager>();
     }
 
     private void OnEnable()
     {
         if (detectionAgent != null)
-        {
-            detectionAgent.OnDetectionResponseReceived
-                .AddListener(OnCardsDetected);
-        }
+            detectionAgent.OnDetectionResponseReceived.AddListener(OnCardsDetected);
     }
 
     private void OnDisable()
     {
         if (detectionAgent != null)
-        {
-            detectionAgent.OnDetectionResponseReceived
-                .RemoveListener(OnCardsDetected);
-        }
+            detectionAgent.OnDetectionResponseReceived.RemoveListener(OnCardsDetected);
 
         inferencePending = false;
     }
@@ -232,16 +104,23 @@ public class CardDetectionManager : MonoBehaviour
     {
         bool handScanActive = scanner != null && scanner.IsScanning;
 
-        bool wantActive = handScanActive || playDetectionEnabled;
+        // "Powered" = the agent is switched on for this phase of the game.
+        bool wantPowered = handScanActive || playDetectionEnabled;
 
-        if (wantActive != detectionActive)
-            SetDetectionActive(wantActive);
+        if (wantPowered != detectionActive)
+            SetDetectionActive(wantPowered);
 
-        if (!wantActive)
+        if (!wantPowered)
         {
             inferencePending = false;
             return;
         }
+
+        // Only request inference when a result can actually be used.
+        bool wantInference = handScanActive || IsPlayerWaitingToPlay();
+
+        if (!wantInference)
+            return;
 
         if (Time.time < readyTime)
             return;
@@ -251,56 +130,67 @@ public class CardDetectionManager : MonoBehaviour
         if (inferencePending && sinceLast < responseTimeout)
             return;
 
-        if (sinceLast < scanInterval)
+        float interval = handScanActive ? scanInterval : playScanInterval;
+
+        if (sinceLast < interval)
             return;
 
         ScanCards();
     }
 
+    // True only on the player's turn, while no turn is resolving and the game is live.
+    private bool IsPlayerWaitingToPlay()
+    {
+        if (!playDetectionEnabled)
+            return false;
+
+        if (gameManager == null)
+            return true; // No reference: fall back to always scanning.
+
+        GameState state = gameManager.gameState;
+
+        if (state == null || state.gameOver)
+            return false;
+
+        return state.currentTurn == 0 && !gameManager.IsProcessingTurn;
+    }
+
     private void OnCardsDetected(List<BoxData> detections)
     {
-        if (detections == null)
-            detections = new List<BoxData>();
-
-        Debug.Log(
-            $"[CardDetectionManager] Received {detections.Count} detections!"
-        );
-
         inferencePending = false;
-        detectedCards = new List<BoxData>(detections);
 
-        Debug.Log(
-            $"[CardDetectionManager] Mode: " +
-            $"HandScan={scanner != null && scanner.IsScanning}, " +
-            $"PlayMode={playDetectionEnabled}"
-        );
+        detectedCards.Clear();
+        if (detections != null)
+            detectedCards.AddRange(detections);
 
-        foreach (var card in detectedCards)
+        if (verboseLogging)
         {
             Debug.Log(
-                $"[CardDetectionManager] Detected label: '{card.label}'"
+                $"[CardDetectionManager] Received {detectedCards.Count} detections " +
+                $"(HandScan={scanner != null && scanner.IsScanning}, PlayMode={playDetectionEnabled})"
             );
+
+            foreach (var card in detectedCards)
+                Debug.Log($"[CardDetectionManager] Detected label: '{card.label}'");
         }
 
         // Initial hand scanning.
         if (scanner != null && scanner.IsScanning)
         {
-            var results =
-                new List<(string label, float confidence)>();
+            scanResults.Clear();
 
             foreach (var card in detectedCards)
-                results.Add((card.label, 1f));
+                scanResults.Add((card.label, 1f));
 
-            scanner.ReportDetections(results);
+            scanner.ReportDetections(scanResults);
             return;
         }
 
-        // In-match card recognition.
-        if (playDetectionEnabled)
+        // In-match card recognition. Ignore late responses that arrive
+        // after the player's turn has ended.
+        if (IsPlayerWaitingToPlay())
             ProcessPlayDetection(detectedCards);
     }
-
-
 
     private void ProcessPlayDetection(List<BoxData> detections)
     {
@@ -311,10 +201,7 @@ public class CardDetectionManager : MonoBehaviour
 
             foreach (var box in detections)
             {
-                if (CardHandScanner.ParseLabel(
-                        box.label,
-                        out Suit suit,
-                        out int rank) &&
+                if (CardHandScanner.ParseLabel(box.label, out Suit suit, out int rank) &&
                     suit == lastSubmittedSuit &&
                     rank == lastSubmittedRank)
                 {
@@ -326,22 +213,10 @@ public class CardDetectionManager : MonoBehaviour
             if (previousCardVisible)
             {
                 lastCardMissingFrames = 0;
-
-                Debug.Log(
-                    $"[CardDetectionManager] Previous card still visible: " +
-                    $"{lastSubmittedSuit} {lastSubmittedRank}"
-                );
-
                 return;
             }
 
-            // The previously played card is no longer detected.
             lastCardMissingFrames++;
-
-            Debug.Log(
-                $"[CardDetectionManager] Previous card missing: " +
-                $"{lastCardMissingFrames}/{requiredEmptyFrames}"
-            );
 
             if (lastCardMissingFrames >= requiredEmptyFrames)
             {
@@ -351,10 +226,8 @@ public class CardDetectionManager : MonoBehaviour
 
                 cardRecognizer?.OnCardLost();
 
-                Debug.Log(
-                    "[CardDetectionManager] Previous card removed. " +
-                    "Ready for the next card!"
-                );
+                if (verboseLogging)
+                    Debug.Log("[CardDetectionManager] Previous card removed. Ready for the next card.");
             }
 
             // Wait for another inference response before accepting a new card.
@@ -368,10 +241,7 @@ public class CardDetectionManager : MonoBehaviour
 
         foreach (var box in detections)
         {
-            if (CardHandScanner.ParseLabel(
-                    box.label,
-                    out Suit suit,
-                    out int rank) &&
+            if (CardHandScanner.ParseLabel(box.label, out Suit suit, out int rank) &&
                 (rank == 2 || rank == 4 || rank == 6 || rank == 8))
             {
                 detectedSuit = suit;
@@ -381,21 +251,10 @@ public class CardDetectionManager : MonoBehaviour
             }
         }
 
-        // No valid card detected.
         if (!foundValidCard)
         {
             candidateFrames = 0;
             emptyFrames++;
-
-            // if (!playArmed && emptyFrames >= requiredEmptyFrames)
-            // {
-            //     playArmed = true;
-
-            //     Debug.Log(
-            //         "[CardDetectionManager] Camera clear. Ready to play!"
-            //     );
-            // }
-
             return;
         }
 
@@ -418,11 +277,11 @@ public class CardDetectionManager : MonoBehaviour
             candidateFrames = 1;
         }
 
-        Debug.Log(
-            $"[CardDetectionManager] Candidate: {detectedSuit} " +
-            $"{detectedRank}, Stable={candidateFrames}/" +
-            $"{requiredStablePlayFrames}"
-        );
+        if (verboseLogging)
+            Debug.Log(
+                $"[CardDetectionManager] Candidate: {detectedSuit} {detectedRank}, " +
+                $"Stable={candidateFrames}/{requiredStablePlayFrames}"
+            );
 
         if (candidateFrames >= requiredStablePlayFrames)
         {
@@ -433,27 +292,14 @@ public class CardDetectionManager : MonoBehaviour
             lastCardMissingFrames = 0;
             candidateFrames = 0;
 
-            Debug.Log(
-                $"[CardDetectionManager] SUBMITTING: " +
-                $"{detectedSuit} {detectedRank}"
-            );
+            Debug.Log($"[CardDetectionManager] SUBMITTING: {detectedSuit} {detectedRank}");
 
             if (cardRecognizer != null)
-            {
-                cardRecognizer.OnCardDetected(
-                    detectedSuit,
-                    detectedRank
-                );
-            }
+                cardRecognizer.OnCardDetected(detectedSuit, detectedRank);
             else
-            {
-                Debug.LogError(
-                    "[CardDetectionManager] CardRecognizer is missing!"
-                );
-            }
+                Debug.LogError("[CardDetectionManager] CardRecognizer is missing!");
         }
     }
-
 
     public void SetPlayDetectionActive(bool active)
     {
@@ -470,10 +316,8 @@ public class CardDetectionManager : MonoBehaviour
         if (!active && cardRecognizer != null)
             cardRecognizer.OnCardLost();
 
-        Debug.Log(
-            $"[CardDetectionManager] Play detection: {active}, " +
-            $"Armed: {playArmed}"
-        );
+        if (verboseLogging)
+            Debug.Log($"[CardDetectionManager] Play detection: {active}, Armed: {playArmed}");
     }
 
     public List<BoxData> GetDetectedCards()
@@ -483,7 +327,7 @@ public class CardDetectionManager : MonoBehaviour
 
     public List<string> GetDetectedCardLabels()
     {
-        List<string> labels = new List<string>();
+        List<string> labels = new List<string>(detectedCards.Count);
 
         foreach (var card in detectedCards)
             labels.Add(card.label);
@@ -497,10 +341,22 @@ public class CardDetectionManager : MonoBehaviour
         inferencePending = false;
 
         if (active)
-            readyTime = Time.time + startupDelay;
+        {
+            // Skip the warm-up delay if the agent never went to sleep.
+            readyTime = (keepAgentAlive && agentInitialized)
+                ? Time.time
+                : Time.time + startupDelay;
+        }
 
         if (detectionAgent == null)
             return;
+
+        // Keeping the agent alive avoids reloading the model on the next activation.
+        if (!active && keepAgentAlive)
+            return;
+
+        if (active)
+            agentInitialized = true;
 
         if (detectionAgent.gameObject != gameObject)
         {
@@ -522,9 +378,8 @@ public class CardDetectionManager : MonoBehaviour
         if (detectionAgent == null)
             return;
 
-        Debug.Log(
-            "[CardDetectionManager] Calling object detection inference!"
-        );
+        if (verboseLogging)
+            Debug.Log("[CardDetectionManager] Calling object detection inference.");
 
         inferencePending = true;
         lastRequestTime = Time.time;

@@ -4913,7 +4913,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   boundingBoxPrefab: {fileID: 8066889808755201971, guid: 46d0b28dd34412b4c90c82205d36db4f, type: 3}
-  showBoundingBoxes: 1
+  showBoundingBoxes: 0
   labelScale: 0.5
 --- !u!114 &1040731956
 MonoBehaviour:
@@ -4928,8 +4928,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   providerAsset: {fileID: 11400000, guid: 1290e9b984dcdcc4ebf239f606e60141, type: 2}
-  minConfidence: 0.5
-  detectEveryNFrames: 10
+  minConfidence: 0.673
+  detectEveryNFrames: 0
   captureMaxResolution: 640
   onDetectionResponseReceived:
     m_PersistentCalls:
@@ -5387,11 +5387,15 @@ MonoBehaviour:
   detectionAgent: {fileID: 1040731956}
   scanner: {fileID: 773190230}
   cardRecognizer: {fileID: 1375737370}
+  gameManager: {fileID: 0}
   scanInterval: 0
+  playScanInterval: 0.5
   responseTimeout: 3
   startupDelay: 0.5
+  keepAgentAlive: 0
   requiredStablePlayFrames: 3
   requiredEmptyFrames: 2
+  verboseLogging: 0
 --- !u!1 &1165063547
 GameObject:
   m_ObjectHideFlags: 0
