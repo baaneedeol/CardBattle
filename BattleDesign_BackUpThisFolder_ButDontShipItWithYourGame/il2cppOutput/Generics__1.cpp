@@ -10385,7 +10385,7 @@ IL_0082:
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
 #pragma clang diagnostic ignored "-Wunused-variable"
 #endif
-// Method Definition Index: 142357
+// Method Definition Index: 142366
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass24_0_1__ctor_mF56732F562C88C99293FF653F9695B7181D9300F_gshared (U3CU3Ec__DisplayClass24_0_1_t2B1AB784DA65EF2808886DD5773DBC50536FA81A* __this, const RuntimeMethod* method) 
 {
 	//<source_info:<no-source>:1>
@@ -10394,7 +10394,7 @@ IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass24_0_1__ctor_mF5673
 		return;
 	}
 }
-// Method Definition Index: 142358
+// Method Definition Index: 142367
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR WitResponseNode_t1BFF810F15B21416F5F6D0A1CAAF03CEF942038C* U3CU3Ec__DisplayClass24_0_1_U3CSerializeTokenAsyncU3Eb__0_m579218D9C529D39AB3490AA5CA1C8299B4C8DCE9_gshared (U3CU3Ec__DisplayClass24_0_1_t2B1AB784DA65EF2808886DD5773DBC50536FA81A* __this, const RuntimeMethod* method) 
 {
 	static bool s_Il2CppMethodInitialized;
@@ -16637,7 +16637,7 @@ IL_0021:
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
 #pragma clang diagnostic ignored "-Wunused-variable"
 #endif
-// Method Definition Index: 142100
+// Method Definition Index: 142109
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass3_0__ctor_m84A4471FE2D29770DD12597853248E1074B88A1B_gshared (U3CU3Ec__DisplayClass3_0_tCC677540BF1C2B06565FC5F586B07FB63368D7AB* __this, const RuntimeMethod* method) 
 {
 	//<source_info:<no-source>:1>
@@ -16646,7 +16646,7 @@ IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass3_0__ctor_m84A4471F
 		return;
 	}
 }
-// Method Definition Index: 142101
+// Method Definition Index: 142110
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR ByteU5BU5D_tA6237BF417AE52AD70CFB4EF24A7A82613DF9031* U3CU3Ec__DisplayClass3_0_U3C_ctorU3Eb__0_m45F3D1184E8F7996B5671912997B988722769C20_gshared (U3CU3Ec__DisplayClass3_0_tCC677540BF1C2B06565FC5F586B07FB63368D7AB* __this, const RuntimeMethod* method) 
 {
 	{
@@ -16695,7 +16695,7 @@ IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR DynamicMetaObject_tD1405F56818181F9ED29E520D4
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
 #pragma clang diagnostic ignored "-Wunused-variable"
 #endif
-// Method Definition Index: 142100
+// Method Definition Index: 142109
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass3_0__ctor_mB1C2E56254EA454D6B96921EF7F850CFA69E30C4_gshared (U3CU3Ec__DisplayClass3_0_tCEF951BCBDD11FA3C8902E072B34360A62C3BC97* __this, const RuntimeMethod* method) 
 {
 	//<source_info:<no-source>:1>
@@ -16704,7 +16704,7 @@ IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass3_0__ctor_mB1C2E562
 		return;
 	}
 }
-// Method Definition Index: 142101
+// Method Definition Index: 142110
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR SingleU5BU5D_t89DEFE97BCEDB5857010E79ECE0F52CF6E93B87C* U3CU3Ec__DisplayClass3_0_U3C_ctorU3Eb__0_mD3E78E7DC89A6E52024ABC0B983E30D541A532E2_gshared (U3CU3Ec__DisplayClass3_0_tCEF951BCBDD11FA3C8902E072B34360A62C3BC97* __this, const RuntimeMethod* method) 
 {
 	{
@@ -16722,7 +16722,7 @@ IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR SingleU5BU5D_t89DEFE97BCEDB5857010E79ECE0F52C
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
 #pragma clang diagnostic ignored "-Wunused-variable"
 #endif
-// Method Definition Index: 142100
+// Method Definition Index: 142109
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass3_0__ctor_m3B73040E716C00552796DC0E3E9E23DE3D69ED2A_gshared (U3CU3Ec__DisplayClass3_0_t15A4FD20C995C2F2D0084FCFF6031022B9B24588* __this, const RuntimeMethod* method) 
 {
 	//<source_info:<no-source>:1>
@@ -16731,7 +16731,7 @@ IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass3_0__ctor_m3B73040E
 		return;
 	}
 }
-// Method Definition Index: 142101
+// Method Definition Index: 142110
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR __Il2CppFullySharedGenericTypeU5BU5D_tCAB6D060972DD49223A834B7EEFEB9FE2D003BEC* U3CU3Ec__DisplayClass3_0_U3C_ctorU3Eb__0_m2824938EB2833887A11121652B560077B7C0B0EF_gshared (U3CU3Ec__DisplayClass3_0_t15A4FD20C995C2F2D0084FCFF6031022B9B24588* __this, const RuntimeMethod* method) 
 {
 	{
@@ -29233,7 +29233,7 @@ IL_0024:
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
 #pragma clang diagnostic ignored "-Wunused-variable"
 #endif
-// Method Definition Index: 142361
+// Method Definition Index: 142370
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass8_0_1__ctor_m4ABF4653501681EC141F9B337E17695E259E0C26_gshared (U3CU3Ec__DisplayClass8_0_1_t46E4F753B51E1CC90CE942B697619E5967012C60* __this, const RuntimeMethod* method) 
 {
 	//<source_info:<no-source>:1>
@@ -29242,7 +29242,7 @@ IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass8_0_1__ctor_m4ABF46
 		return;
 	}
 }
-// Method Definition Index: 142362
+// Method Definition Index: 142371
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR RuntimeObject* U3CU3Ec__DisplayClass8_0_1_U3CDeserializeObjectAsyncU3Eb__0_m5C00151EC49F69A04193545237DBCE6E5C450DB1_gshared (U3CU3Ec__DisplayClass8_0_1_t46E4F753B51E1CC90CE942B697619E5967012C60* __this, const RuntimeMethod* method) 
 {
 	static bool s_Il2CppMethodInitialized;
@@ -29306,7 +29306,7 @@ IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass8_0_1_U3CCreateSetU
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
 #pragma clang diagnostic ignored "-Wunused-variable"
 #endif
-// Method Definition Index: 142361
+// Method Definition Index: 142370
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass8_0_1__ctor_mE239BF6220DF5C28F242DF8CE48A34E40F67FF57_gshared (U3CU3Ec__DisplayClass8_0_1_t81BC7B4F5E07D1F56B10D6EA6B0FE6B08AE6366F* __this, const RuntimeMethod* method) 
 {
 	//<source_info:<no-source>:1>
@@ -29315,7 +29315,7 @@ IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass8_0_1__ctor_mE239BF
 		return;
 	}
 }
-// Method Definition Index: 142362
+// Method Definition Index: 142371
 IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void U3CU3Ec__DisplayClass8_0_1_U3CDeserializeObjectAsyncU3Eb__0_mA9A64361F632F06B64EFE969F7C20B3AA95AE237_gshared (U3CU3Ec__DisplayClass8_0_1_t81BC7B4F5E07D1F56B10D6EA6B0FE6B08AE6366F* __this, Il2CppFullySharedGenericAny* il2cppRetVal, const RuntimeMethod* method) 
 {
 	static bool s_Il2CppMethodInitialized;

@@ -345,7 +345,7 @@ public class FullGameSimulationTestRunner : MonoBehaviour
             if (player.health > ai.health)
                 result = "PLAYER WINS";
             else if (ai.health > player.health)
-                result = "AI WINS";
+                result = "OPPONENT WINS";
             else
                 result = "DRAW";
 

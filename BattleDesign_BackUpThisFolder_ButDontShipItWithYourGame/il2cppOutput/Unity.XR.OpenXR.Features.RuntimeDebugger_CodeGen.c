@@ -32,13 +32,13 @@ static const int32_t s_InvokerIndices[9] =
 {
 	17231,
 	20289,
-	32252,
-	35161,
-	33230,
-	43883,
-	43883,
-	26478,
-	43883,
+	32254,
+	35163,
+	33232,
+	43888,
+	43888,
+	26480,
+	43888,
 };
 IL2CPP_EXTERN_C const Il2CppCodeGenModule g_Unity_XR_OpenXR_Features_RuntimeDebugger_CodeGenModule;
 const Il2CppCodeGenModule g_Unity_XR_OpenXR_Features_RuntimeDebugger_CodeGenModule = 
