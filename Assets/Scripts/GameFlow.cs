@@ -123,6 +123,8 @@ public class GameFlow : MonoBehaviour
 
         // Table is placed: scan the player's physical hand before dealing.
         BeginHandScan();
+        AudioManager.Instance?.StartPlaylist();
+        AudioManager.Instance?.PlayBoardSpawn();
     }
 
     // CARD SCAN STEP
@@ -167,6 +169,7 @@ public class GameFlow : MonoBehaviour
         Card card = new Card(suit, rank, Card.GetAbilityForSuit(suit));
 
         if (board.PlaceRecognizedCard(card, index))
+            AudioManager.Instance?.PlayCardPickup();
             scannedCards.Add(card);
     }
 
@@ -260,6 +263,7 @@ public class GameFlow : MonoBehaviour
 
     public void ReturnToStartMenu()
     {
+        AudioManager.Instance?.StopMusic();
         detectionManager?.SetPlayDetectionActive(false);
         IsMatchReady = false;
 
@@ -283,5 +287,6 @@ public class GameFlow : MonoBehaviour
     {
         if (board != null)
             board.PlayCard(card, byPlayer);
+            AudioManager.Instance?.PlayCardPlace();
     }
 }
