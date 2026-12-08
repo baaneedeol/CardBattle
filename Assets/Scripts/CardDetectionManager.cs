@@ -225,13 +225,13 @@ public class CardDetectionManager : MonoBehaviour
                 candidateFrames = 0;
 
                 cardRecognizer?.OnCardLost();
+
                 if (verboseLogging)
-                        Debug.Log("[CardDetectionManager] Previous card removed. Ready for the next card.");
+                    Debug.Log("[CardDetectionManager] Previous card removed. Ready for the next card.");
             }
-            else
-            {
-                return;
-            }
+
+            // Wait for another inference response before accepting a new card.
+            return;
         }
 
         // Find a valid card in the current response.
