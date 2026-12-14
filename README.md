@@ -284,8 +284,6 @@ The application combines:
 - Rule-based AI for opponent decisions.
 - Unity UI and visual effects for gameplay feedback.
 
-For questions about the project or its implementation, please refer to the source code and project documentation in this repository.
-
 ---
 
 ## 12. Team
