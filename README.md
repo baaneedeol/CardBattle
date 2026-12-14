@@ -298,7 +298,7 @@ CSCI 5629 – AI-Enabled Mixed Reality
 
 ---
 
-## 14. License and Assets
+## 13. License and Assets
 
 This repository is provided for academic and demonstration purposes.
 
