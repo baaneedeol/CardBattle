@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -26,12 +27,21 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float actionMessageDuration = 3f;
     [SerializeField] private float effectWaitTimeout = 60f;
 
+    [Header("Research Evaluation Logging")]
+    [SerializeField] private string participantId;
+
+    private GameEvaluationLogger evaluationLogger;
     private bool isProcessingTurn = false;
 
     public bool IsProcessingTurn => isProcessingTurn;
 
+    public event Action<Card, bool> CardPlayed;
+    public event Action GameEnded;
+
     private void Awake()
     {
+        evaluationLogger = new GameEvaluationLogger();
+
         if (gameState == null)
             gameState = FindFirstObjectByType<GameState>();
 
@@ -45,11 +55,11 @@ public class GameManager : MonoBehaviour
             cardEffectPlayer = FindFirstObjectByType<CardEffectPlayer>();
     }
 
-    // ----------------------------------
     // START GAME
-    // ----------------------------------
-
-    public void StartGame()
+    // scannedPlayerHand: Card instances created from the detected physical cards
+    // (already shown on the board). These exact instances become the player's hand.
+    // When null, the player's hand is dealt randomly (previous behaviour).
+    public void StartGame(IList<Card> scannedPlayerHand = null)
     {
         if (gameState == null)
         {
@@ -74,6 +84,13 @@ public class GameManager : MonoBehaviour
             Debug.LogError("Maximum shield cannot be negative.");
             return;
         }
+
+        if (evaluationLogger != null && evaluationLogger.IsGameActive)
+            evaluationLogger.FinishGame(
+                "Abandoned",
+                gameState,
+                "Game restarted"
+            );
 
         StopAllCoroutines();
         isProcessingTurn = false;
@@ -103,20 +120,58 @@ public class GameManager : MonoBehaviour
         List<Card> deck = CreateDeck();
         ShuffleDeck(deck);
 
-        // Deal unique cards alternately.
-        for (int i = 0; i < startingHandSize; i++)
+        // Player hand: the scanned physical cards first.
+        if (scannedPlayerHand != null)
+        {
+            foreach (Card scanned in scannedPlayerHand)
+            {
+                if (scanned == null ||
+                    humanPlayer.hand.Count >= startingHandSize)
+                    break;
+
+                int index = deck.FindIndex(c =>
+                    c.suit == scanned.suit && c.rank == scanned.rank);
+
+                if (index < 0)
+                {
+                    Debug.LogWarning(
+                        $"Scanned card {scanned.suit} {scanned.rank} is not in the deck or was duplicated."
+                    );
+                    continue;
+                }
+
+                // Use the scanned instance (it is already on the board).
+                humanPlayer.hand.Add(scanned);
+                deck.RemoveAt(index);
+            }
+        }
+
+        // Top up the player's hand if fewer cards were scanned than needed.
+        while (humanPlayer.hand.Count < startingHandSize && deck.Count > 0)
         {
             humanPlayer.hand.Add(deck[0]);
             deck.RemoveAt(0);
+        }
 
+        // AI hand is always random from what remains.
+        while (aiPlayer.hand.Count < startingHandSize && deck.Count > 0)
+        {
             aiPlayer.hand.Add(deck[0]);
             deck.RemoveAt(0);
         }
 
-        // Any undealt cards remain in the draw pile.
         gameState.drawPile.AddRange(deck);
 
         gameState.UpdateState();
+
+        if (evaluationLogger == null)
+            evaluationLogger = new GameEvaluationLogger();
+
+        participantId = GameEvaluationLogger.StartNewParticipant();
+
+        Debug.Log($"[Research Logging] Participant: {participantId}");
+
+        evaluationLogger.BeginGame(participantId, startingHealth);
 
         if (startPanel != null)
             startPanel.SetActive(false);
@@ -128,14 +183,30 @@ public class GameManager : MonoBehaviour
             mixedRealityUI.PrepareForNewGame();
 
         UpdateVisuals();
+        SyncShieldEffects();
+    }
 
-        Debug.Log("Game started.");
-        Debug.Log($"Player HP: {humanPlayer.health}");
-        Debug.Log($"AI HP: {aiPlayer.health}");
-        Debug.Log($"Player cards: {humanPlayer.hand.Count}");
-        Debug.Log($"AI cards: {aiPlayer.hand.Count}");
-        Debug.Log($"Cards remaining in draw pile: {gameState.drawPile.Count}");
-        Debug.Log($"Maximum shield: {maxShield}");
+    // END MATCH
+    public void EndMatch()
+    {
+        if (evaluationLogger != null && evaluationLogger.IsGameActive)
+            evaluationLogger.FinishGame(
+                "Abandoned",
+                gameState,
+                "Match ended manually"
+            );
+
+        StopAllCoroutines();
+        isProcessingTurn = false;
+
+        if (cardEffectPlayer != null)
+        {
+            cardEffectPlayer.ClearEffect();
+            cardEffectPlayer.ClearAllShields();
+        }
+
+        if (battleUIRoot != null)
+            battleUIRoot.SetActive(false);
     }
 
     private Player CreatePlayer()
@@ -181,25 +252,17 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // ----------------------------------
     // CARD RECOGNITION
-    // ----------------------------------
-
     public bool HandleRecognizedCard(Suit suit, int rank)
     {
         if (gameState == null ||
             gameState.gameOver ||
             gameState.players == null ||
             gameState.players.Count < 2)
-        {
             return false;
-        }
 
         if (gameState.currentTurn != 0 || isProcessingTurn)
-        {
-            Debug.LogWarning("It is not currently the player's turn.");
             return false;
-        }
 
         Player player = gameState.players[0];
 
@@ -215,9 +278,7 @@ public class GameManager : MonoBehaviour
 
         if (matchedCard == null)
         {
-            Debug.LogWarning(
-                $"Card {suit} {rank} is not in the player's hand."
-            );
+            Debug.LogWarning($"Card {suit} {rank} is not in hand.");
 
             if (mixedRealityUI != null)
                 mixedRealityUI.showInvalidCardMessage();
@@ -228,15 +289,16 @@ public class GameManager : MonoBehaviour
         if (mixedRealityUI != null)
             mixedRealityUI.setCardPresent(true);
 
+        Debug.Log(
+            $"[GameManager] Valid card accepted: {suit} {rank}. Starting player turn."
+        );
+
         ProcessPlayerCard(matchedCard);
 
         return true;
     }
 
-    // ----------------------------------
-    // PLAYER TURN ENTRY POINT
-    // ----------------------------------
-
+    // PLAYER TURN
     public void ProcessPlayerCard(Card card)
     {
         if (gameState == null ||
@@ -245,9 +307,7 @@ public class GameManager : MonoBehaviour
             gameState.players == null ||
             gameState.players.Count < 2 ||
             gameState.currentTurn != 0)
-        {
             return;
-        }
 
         Player player = gameState.players[0];
 
@@ -263,10 +323,7 @@ public class GameManager : MonoBehaviour
         StartCoroutine(ProcessFullTurnSequence(card));
     }
 
-    // ----------------------------------
-    // COMPLETE PLAYER + AI TURN SEQUENCE
-    // ----------------------------------
-
+    // PLAYER + AI TURN SEQUENCE
     private IEnumerator ProcessFullTurnSequence(Card playerCard)
     {
         isProcessingTurn = true;
@@ -277,21 +334,12 @@ public class GameManager : MonoBehaviour
         try
         {
             // PLAYER ACTION
-
-            Debug.Log("========== PLAYER TURN ==========");
-
-            if (mixedRealityUI != null)
-                mixedRealityUI.showPlayerTurnMessage();
-
             if (!player.hand.Remove(playerCard))
                 yield break;
 
             gameState.RecordPlayerAction(playerCard.ability);
 
-            Debug.Log($"Player played {playerCard}");
-
             ApplyAbility(playerCard, player, ai);
-
             DiscardCard(playerCard, player);
 
             CheckWinner();
@@ -301,41 +349,35 @@ public class GameManager : MonoBehaviour
             if (gameState.gameOver)
                 yield break;
 
-            // SWITCH TO AI TURN
-
+            // AI TURN
             EndTurn();
 
             if (gameState.gameOver)
                 yield break;
 
-            // AI ACTION
-
-            Debug.Log("========== OPPONENT TURN ==========");
-
-            if (mixedRealityUI != null)
-                mixedRealityUI.showOpponentTurnMessage();
-
             yield return new WaitForSeconds(0.25f);
 
             Card aiCard = null;
 
-            if (aiController != null && ai.hand.Count > 0)
+            if (aiController != null &&
+                ai.hand != null &&
+                ai.hand.Count > 0)
+            {
                 aiCard = aiController.SelectCard(gameState);
+            }
 
             if (aiCard == null ||
                 ai.hand == null ||
                 !ai.hand.Contains(aiCard))
             {
-                Debug.Log("AI has no legal card and passes.");
+                Debug.LogWarning("AI has no legal card.");
+                EndGameByRemainingHealth();
             }
             else
             {
                 ai.hand.Remove(aiCard);
 
-                Debug.Log($"AI played {aiCard}");
-
                 ApplyAbility(aiCard, ai, player);
-
                 DiscardCard(aiCard, ai);
 
                 CheckWinner();
@@ -346,12 +388,8 @@ public class GameManager : MonoBehaviour
             if (gameState.gameOver)
                 yield break;
 
-            // RETURN TO PLAYER TURN
-
+            // RETURN TO PLAYER
             EndTurn();
-
-            Debug.Log("========== PLAYER TURN READY ==========");
-
             CheckEndOfDeck();
         }
         finally
@@ -360,10 +398,7 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // ----------------------------------
     // WAIT FOR MESSAGE AND EFFECT
-    // ----------------------------------
-
     private IEnumerator WaitForActionPresentation()
     {
         float elapsed = 0f;
@@ -395,18 +430,13 @@ public class GameManager : MonoBehaviour
                 cardEffectPlayer.ActiveTemporaryEffectCount > 0
             ))
         {
-            Debug.LogWarning(
-                "GameManager: Timed out waiting for particle effects."
-            );
+            Debug.LogWarning("Timed out waiting for particle effects.");
         }
 
         yield return null;
     }
 
-    // ----------------------------------
-    // AI TURN COMPATIBILITY
-    // ----------------------------------
-
+    // STANDALONE AI TURN
     public void ProcessAITurn()
     {
         if (gameState == null ||
@@ -415,9 +445,7 @@ public class GameManager : MonoBehaviour
             gameState.players == null ||
             gameState.players.Count < 2 ||
             gameState.currentTurn != 1)
-        {
             return;
-        }
 
         StartCoroutine(ProcessStandaloneAITurn());
     }
@@ -431,22 +459,20 @@ public class GameManager : MonoBehaviour
             Player ai = gameState.players[1];
             Player player = gameState.players[0];
 
-            if (mixedRealityUI != null)
-                mixedRealityUI.showOpponentTurnMessage();
-
             Card aiCard = null;
 
-            if (aiController != null && ai.hand.Count > 0)
+            if (aiController != null &&
+                ai.hand != null &&
+                ai.hand.Count > 0)
+            {
                 aiCard = aiController.SelectCard(gameState);
+            }
 
             if (aiCard != null && ai.hand.Contains(aiCard))
             {
                 ai.hand.Remove(aiCard);
 
-                Debug.Log($"AI played {aiCard}");
-
                 ApplyAbility(aiCard, ai, player);
-
                 DiscardCard(aiCard, ai);
 
                 CheckWinner();
@@ -455,7 +481,8 @@ public class GameManager : MonoBehaviour
             }
             else
             {
-                Debug.Log("AI has no legal card and passes.");
+                Debug.LogWarning("AI has no legal card.");
+                EndGameByRemainingHealth();
             }
 
             if (!gameState.gameOver)
@@ -470,10 +497,7 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // ----------------------------------
     // APPLY CARD ABILITY
-    // ----------------------------------
-
     public void ApplyAbility(Card card, Player user, Player target)
     {
         if (card == null ||
@@ -483,25 +507,17 @@ public class GameManager : MonoBehaviour
             gameState.gameOver ||
             user.health <= 0 ||
             target.health <= 0)
-        {
             return;
-        }
 
         bool isHuman =
             gameState.players != null &&
             gameState.players.Count >= 2 &&
             user == gameState.players[0];
 
-        string actor = isHuman ? "Player" : "Opponent";
-        string targetName = isHuman ? "opponent" : "player";
+        string actor = isHuman ? "You" : "Opponent";
+        string targetName = isHuman ? "Opponent" : "You";
 
         int strength = card.rank;
-
-        Debug.Log(
-            $"[ABILITY START] {actor} played {card.suit} {card.rank} " +
-            $"({card.ability}) | " +
-            $"User Shield: {user.shield} | Target Shield: {target.shield}"
-        );
 
         switch (card.ability)
         {
@@ -517,14 +533,13 @@ public class GameManager : MonoBehaviour
                     cardEffectPlayer.PlayAttack(isHuman);
 
                 string message = damage > 0
-                    ? $"{actor} dealt {damage} damage to {targetName}!"
-                    : $"{actor}'s attack was blocked!";
+                    ? $"{targetName} -{damage} HP"
+                    : "Attack blocked!";
 
-                if (absorbed > 0)
-                    message += $" {absorbed} damage absorbed by shield.";
+                if (absorbed > 0 && damage > 0)
+                    message += $" ({absorbed} blocked)";
 
                 ShowAbilityMessage(message);
-
                 break;
             }
 
@@ -535,43 +550,30 @@ public class GameManager : MonoBehaviour
                 if (cardEffectPlayer != null)
                     cardEffectPlayer.PlayHeal(isHuman);
 
-                ShowAbilityMessage(
-                    $"{actor} restored +{healed} HP!"
-                );
-
+                ShowAbilityMessage($"{actor} +{healed} HP");
                 break;
             }
 
             case AbilityType.Drain:
             {
-                // Damage opponent by the card's full rank.
-                // Opponent shield absorbs damage before health.
                 int damage = DealDamage(
                     target,
                     strength,
                     out int absorbed
                 );
 
-                // Heal user by the card's full rank,
-                // even if opponent shield absorbs all damage.
-                // Player.heal() prevents health exceeding maxHealth.
                 int healed = user.heal(strength);
 
                 if (cardEffectPlayer != null)
                     cardEffectPlayer.PlayDrain(isHuman);
 
                 string message =
-                    $"{actor} used Drain {strength}: " +
-                    $"{damage} HP damage dealt, " +
-                    $"{healed} HP restored.";
+                    $"Drain: {targetName} -{damage} HP, {actor} +{healed} HP";
 
                 if (absorbed > 0)
-                {
-                    message += $" {absorbed} damage absorbed by shield.";
-                }
+                    message += $" ({absorbed} blocked)";
 
                 ShowAbilityMessage(message);
-
                 break;
             }
 
@@ -579,7 +581,6 @@ public class GameManager : MonoBehaviour
             {
                 int previousShield = user.shield;
 
-                // Add shield without exceeding the maximum.
                 int shieldToAdd = Mathf.Min(
                     strength,
                     Mathf.Max(0, maxShield - user.shield)
@@ -591,20 +592,12 @@ public class GameManager : MonoBehaviour
                     user.shield - previousShield;
 
                 ShowAbilityMessage(
-                    $"{actor} gained +{actualShieldGained} shield!"
+                    $"{actor} +{actualShieldGained} Shield"
                 );
 
                 break;
             }
         }
-
-        Debug.Log(
-            $"[ABILITY END] {actor} used {card.ability} | " +
-            $"Player: {gameState.players[0].health} HP / " +
-            $"{gameState.players[0].shield} Shield | " +
-            $"AI: {gameState.players[1].health} HP / " +
-            $"{gameState.players[1].shield} Shield"
-        );
 
         gameState.UpdateState();
         UpdateVisuals();
@@ -620,14 +613,9 @@ public class GameManager : MonoBehaviour
                 actionMessageDuration
             );
         }
-
-        Debug.Log($"Ability message: {message}");
     }
 
-    // ----------------------------------
     // DAMAGE
-    // ----------------------------------
-
     private int DealDamage(
         Player target,
         int damage,
@@ -643,32 +631,17 @@ public class GameManager : MonoBehaviour
         int previousShield = target.shield;
         int previousHealth = target.health;
 
-        // Player.takeDamage() applies damage to shield first,
-        // then applies any remaining damage to health.
         target.takeDamage(damage);
 
-        // Calculate actual shield and health changes.
         absorbed = previousShield - target.shield;
 
         int actualHealthDamage =
             previousHealth - target.health;
 
-        Debug.Log(
-            $"[DAMAGE CALCULATION] Incoming: {damage} | " +
-            $"Shield absorbed: {absorbed} | " +
-            $"HP damage: {actualHealthDamage} | " +
-            $"Remaining Shield: {target.shield} | " +
-            $"Remaining HP: {target.health}"
-        );
-
         return actualHealthDamage;
     }
 
-    // ----------------------------------
-    // REPLACEMENT CARD METHOD
-    // ----------------------------------
-
-    // Kept for compatibility, but NOT called during gameplay.
+    // REPLACEMENT CARD
     private void DrawReplacement(Player player)
     {
         if (player == null || gameState == null)
@@ -680,23 +653,15 @@ public class GameManager : MonoBehaviour
             return;
 
         if (gameState.drawPile.Count == 0)
-        {
-            Debug.Log("No replacement cards available.");
             return;
-        }
 
         Card drawnCard = gameState.drawPile[0];
 
         gameState.drawPile.RemoveAt(0);
         player.hand.Add(drawnCard);
-
-        Debug.Log($"Replacement card drawn: {drawnCard}");
     }
 
-    // ----------------------------------
     // DISCARD
-    // ----------------------------------
-
     private void DiscardCard(Card card, Player owner)
     {
         if (card == null || owner == null || gameState == null)
@@ -704,39 +669,79 @@ public class GameManager : MonoBehaviour
 
         gameState.discardPile.Add(card);
 
-        if (gameState.players.IndexOf(owner) == 0)
+        int ownerIndex = gameState.players.IndexOf(owner);
+
+        if (ownerIndex == 0)
             gameState.playerDiscardPile.Add(card);
-        else if (gameState.players.IndexOf(owner) == 1)
+        else if (ownerIndex == 1)
             gameState.aiDiscardPile.Add(card);
+
+        if (evaluationLogger != null && ownerIndex >= 0)
+        {
+            string actor = ownerIndex == 0 ? "Player" : "AI";
+
+            int playerHp = gameState.players.Count > 0
+                ? gameState.players[0].health : 0;
+
+            int aiHp = gameState.players.Count > 1
+                ? gameState.players[1].health : 0;
+
+            evaluationLogger.RecordCardAction(
+                actor,
+                card,
+                playerHp,
+                aiHp
+            );
+        }
+
+        CardPlayed?.Invoke(card, ownerIndex == 0);
     }
 
-    // ----------------------------------
     // WINNER CHECK
-    // ----------------------------------
-
     public void CheckWinner()
     {
         if (gameState == null ||
             gameState.gameOver ||
             gameState.players == null ||
             gameState.players.Count < 2)
-        {
             return;
-        }
 
         Player humanPlayer = gameState.players[0];
         Player aiPlayer = gameState.players[1];
 
         if (humanPlayer.health <= 0)
-            EndGame("AI wins!", false);
+            EndGame("Opponent wins!", false);
         else if (aiPlayer.health <= 0)
             EndGame("You win!", true);
     }
 
-    // ----------------------------------
-    // END TURN
-    // ----------------------------------
+    // HEALTH-BASED WINNER
+    public void EndGameByRemainingHealth()
+    {
+        if (gameState == null ||
+            gameState.gameOver ||
+            gameState.players == null ||
+            gameState.players.Count < 2)
+            return;
 
+        Player player = gameState.players[0];
+        Player ai = gameState.players[1];
+
+        if (player.health > ai.health)
+        {
+            EndGame("You win! More HP remaining.", true, "VICTORY!");
+        }
+        else if (ai.health > player.health)
+        {
+            EndGame("Opponent wins! More HP remaining.", false, "DEFEAT!");
+        }
+        else
+        {
+            EndGame("Draw! Equal HP.", false, "DRAW!");
+        }
+    }
+
+    // END TURN
     public void EndTurn()
     {
         if (gameState == null || gameState.gameOver)
@@ -744,25 +749,13 @@ public class GameManager : MonoBehaviour
 
         gameState.currentTurn = 1 - gameState.currentTurn;
 
-        // Remaining shield carries over between turns.
         gameState.UpdateState();
 
         UpdateVisuals();
         SyncShieldEffects();
-
-        if (mixedRealityUI != null)
-        {
-            if (gameState.currentTurn == 0)
-                mixedRealityUI.showPlayerTurnMessage();
-            else
-                mixedRealityUI.showOpponentTurnMessage();
-        }
     }
 
-    // ----------------------------------
     // CLEAR SHIELDS
-    // ----------------------------------
-
     private void ClearAllShieldState()
     {
         if (gameState != null && gameState.players != null)
@@ -773,48 +766,91 @@ public class GameManager : MonoBehaviour
                     player.clearShield();
             }
         }
-
-        if (cardEffectPlayer != null)
-        {
-            cardEffectPlayer.SetShield(true, false);
-            cardEffectPlayer.SetShield(false, false);
-        }
     }
 
-    // ----------------------------------
     // GAME OVER
-    // ----------------------------------
-
-    private void EndGame(string message, bool playerWon)
+    private void EndGame(
+        string message,
+        bool playerWon,
+        string result = null)
     {
         if (gameState == null || gameState.gameOver)
             return;
 
         gameState.gameOver = true;
 
+        string evaluationOutcome =
+            (result == "DRAW!" ||
+             message.StartsWith("DRAW", StringComparison.OrdinalIgnoreCase))
+                ? "Draw"
+                : (playerWon ? "Player Win" : "Opponent Win");
+
+        if (evaluationLogger != null)
+            evaluationLogger.FinishGame(
+                evaluationOutcome,
+                gameState,
+                message
+            );
+
         ClearAllShieldState();
 
-        Debug.Log(message);
-
-        if (mixedRealityUI != null)
-            mixedRealityUI.showGameOver(playerWon);
+        string finalResult = result ??
+            (playerWon ? "VICTORY!" : "DEFEAT!");
 
         UpdateVisuals();
+
+        if (mixedRealityUI != null)
+        {
+            mixedRealityUI.showGameOver(
+                finalResult,
+                message
+            );
+        }
+
+        StartCoroutine(FinishGameOverSequence(finalResult));
     }
 
-    // ----------------------------------
-    // UI UPDATE
-    // ----------------------------------
+    private IEnumerator FinishGameOverSequence(string result)
+    {
+        yield return new WaitForSeconds(actionMessageDuration);
 
+        float elapsed = 0f;
+
+        while (
+            cardEffectPlayer != null &&
+            (
+                cardEffectPlayer.IsPlayingQueuedEffect ||
+                cardEffectPlayer.QueuedEffectCount > 0 ||
+                cardEffectPlayer.ActiveTemporaryEffectCount > 0
+            ) &&
+            elapsed < effectWaitTimeout
+        )
+        {
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        if (mixedRealityUI != null)
+        {
+            mixedRealityUI.ShowFinalGameOverPanel(result);
+        }
+        else if (cardEffectPlayer != null)
+        {
+            cardEffectPlayer.ClearEffect();
+            cardEffectPlayer.ClearAllShields();
+        }
+
+        GameEnded?.Invoke();
+    }
+
+    // UI UPDATE
     private void UpdateVisuals()
     {
         if (mixedRealityUI == null ||
             gameState == null ||
             gameState.players == null ||
             gameState.players.Count < 2)
-        {
             return;
-        }
 
         Player humanPlayer = gameState.players[0];
         Player aiPlayer = gameState.players[1];
@@ -829,19 +865,14 @@ public class GameManager : MonoBehaviour
         );
     }
 
-    // ----------------------------------
-    // SHIELD VISUAL SYNCHRONIZATION
-    // ----------------------------------
-
+    // SHIELD VISUALS
     private void SyncShieldEffects()
     {
         if (cardEffectPlayer == null ||
             gameState == null ||
             gameState.players == null ||
             gameState.players.Count < 2)
-        {
             return;
-        }
 
         Player humanPlayer = gameState.players[0];
         Player aiPlayer = gameState.players[1];
@@ -856,30 +887,18 @@ public class GameManager : MonoBehaviour
             aiPlayer.health > 0 &&
             aiPlayer.shield > 0;
 
-        cardEffectPlayer.SetShield(
-            true,
-            playerHasActiveShield
-        );
-
-        cardEffectPlayer.SetShield(
-            false,
-            aiHasActiveShield
-        );
+        cardEffectPlayer.SetShield(true, playerHasActiveShield);
+        cardEffectPlayer.SetShield(false, aiHasActiveShield);
     }
 
-    // ----------------------------------
-    // END OF DECK CHECK
-    // ----------------------------------
-
+    // END OF DECK
     private void CheckEndOfDeck()
     {
         if (gameState == null ||
             gameState.gameOver ||
             gameState.players == null ||
             gameState.players.Count < 2)
-        {
             return;
-        }
 
         Player player = gameState.players[0];
         Player ai = gameState.players[1];
@@ -893,40 +912,19 @@ public class GameManager : MonoBehaviour
         if (!playerFinished || !aiFinished)
             return;
 
-        Debug.Log("========== ALL CARDS USED ==========");
-
-        Debug.Log($"Final player health: {player.health}");
-        Debug.Log($"Final AI health: {ai.health}");
-
         if (player.health > ai.health)
         {
-            EndGame("PLAYER WINS! Higher remaining health.", true);
+            EndGame("You win! More HP remaining.", true);
         }
         else if (ai.health > player.health)
         {
-            EndGame("OPPONENT WINS! Higher remaining health.", false);
+            EndGame("Opponent wins! More HP remaining.", false);
         }
         else
         {
-            gameState.gameOver = true;
-
-            ClearAllShieldState();
-
-            Debug.Log("DRAW! Both players have equal health.");
-
-            if (mixedRealityUI != null)
-            {
-                mixedRealityUI.showAbilityMessage(
-                    "DRAW! Both players have equal health.",
-                    actionMessageDuration
-                );
-            }
-
-            UpdateVisuals();
+            EndGame("Draw! Equal HP.", false, "DRAW!");
         }
 
         gameState.UpdateState();
-
-        Debug.Log("========== MATCH FINISHED ==========");
     }
 }
